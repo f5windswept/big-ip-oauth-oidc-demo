@@ -1,0 +1,27 @@
+resource_group_name = "rg-bigip-eval"
+location            = "eastus"
+prefix              = "bigipeval"
+
+bigip_vm_name       = "bigip-eval-01"
+bigip_hostname      = "bigip-eval-01.local"
+bigip_os_disk_size  = 85
+bigip_license_key   = "AAAA-BBBB-CCCC-DDDD-EEEE"
+zone_name           = "example.com"
+acme_contact_email  = "admin@example.com"
+google_oauth_client_id     = "your-google-client-id.apps.googleusercontent.com"
+google_oauth_client_secret = "your-google-client-secret"
+contractor_demo_email      = "contractor@example.com"
+
+# Confirm the correct BYOL image in your subscription with:
+# az vm image list --publisher f5-networks --offer f5-big-ip-byol --all -o table
+bigip_offer         = "f5-big-ip-byol"
+bigip_sku           = "f5-big-all-2slot-byol"
+bigip_version       = "latest"
+f5_ssh_publickey    = "bigip_azure_eval_rsa.pub"
+
+provision_modules = {
+  ltm = "nominal"
+  apm = "nominal"
+}
+
+allowed_cidr        = "0.0.0.0/0"

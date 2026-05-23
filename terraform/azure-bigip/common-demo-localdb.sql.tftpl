@@ -1,0 +1,76 @@
+USE f5authdb;
+
+DELETE FROM auth_user WHERE instance LIKE '/TLSRenewal/%';
+
+INSERT INTO auth_user (
+  uid,
+  uname,
+  instance,
+  password,
+  user_groups,
+  login_failures,
+  passwd_expire,
+  lockout_start,
+  ttl,
+  dynamic_user,
+  deleted,
+  suspended,
+  locked_out,
+  change_passwd
+) VALUES (
+  ${contractor_demo_localdb_uid},
+  '${contractor_demo_email}',
+  '/Common/Contractors',
+  '{CLEARTEXT}demo-localdb',
+  'Allow',
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+)
+ON DUPLICATE KEY UPDATE
+  uid = VALUES(uid),
+  password = VALUES(password),
+  user_groups = VALUES(user_groups),
+  login_failures = 0,
+  passwd_expire = 0,
+  lockout_start = 0,
+  ttl = 0,
+  dynamic_user = 0,
+  deleted = 0,
+  suspended = 0,
+  locked_out = 0,
+  change_passwd = 0;
+
+INSERT INTO auth_user_details (
+  uid,
+  first_name,
+  last_name,
+  email
+) VALUES (
+  ${contractor_demo_localdb_uid},
+  '',
+  '',
+  '${contractor_demo_email}'
+)
+ON DUPLICATE KEY UPDATE
+  first_name = VALUES(first_name),
+  last_name = VALUES(last_name),
+  email = VALUES(email);
+
+DELETE details
+FROM auth_user_details AS details
+LEFT JOIN auth_user AS users
+  ON details.uid = users.uid
+WHERE users.uid IS NULL;
+
+DELETE data
+FROM auth_user_data AS data
+LEFT JOIN auth_user AS users
+  ON data.uid = users.uid
+WHERE users.uid IS NULL;

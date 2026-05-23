@@ -1,0 +1,416 @@
+apm aaa localdb /Common/Contractors {
+    auto-dynamic-remove-interval 1800
+    auto-unlock-interval 600
+    lockout-threshold 3
+}
+apm policy access-policy /Common/contractor-access {
+    default-ending /Common/contractor-access_end_deny
+    items {
+        /Common/contractor-access_act_full_resource_assign { }
+        /Common/contractor-access_act_localdb { }
+        /Common/contractor-access_act_oauth_client { }
+        /Common/contractor-access_act_oauth_logon_page { }
+        /Common/contractor-access_act_variable_assign { }
+        /Common/contractor-access_end_allow { }
+        /Common/contractor-access_end_deny { }
+        /Common/contractor-access_ent { }
+    }
+    start-item /Common/contractor-access_ent
+}
+apm policy policy-item /Common/contractor-access_act_full_resource_assign {
+    agents {
+        /Common/contractor-access_act_full_resource_assign_ag {
+            type resource-assign
+        }
+    }
+    caption Webtop
+    color 1
+    item-type action
+    rules {
+        {
+            caption fallback
+            next-item /Common/contractor-access_end_allow
+        }
+    }
+}
+apm policy policy-item /Common/contractor-access_act_localdb {
+    agents {
+        /Common/contractor-access_act_localdb_ag {
+            type localdb
+        }
+    }
+    caption "Local Database"
+    color 1
+    item-type action
+    rules {
+        {
+            caption "Allow Group"
+            expression "expr {[mcget {session.localdb.groups}] contains \"Allow\"}"
+            next-item /Common/contractor-access_act_full_resource_assign
+        }
+        {
+            caption fallback
+            next-item /Common/contractor-access_end_deny
+        }
+    }
+}
+apm policy policy-item /Common/contractor-access_act_oauth_client {
+    agents {
+        /Common/contractor-access_act_oauth_client_ag {
+            type aaa-oauth
+        }
+    }
+    caption "OAuth Client"
+    color 1
+    item-type action
+    rules {
+        {
+            caption Successful
+            expression "expr {[mcget {session.oauth.client.last.authresult}] == 1}"
+            next-item /Common/contractor-access_act_variable_assign
+        }
+        {
+            caption fallback
+            next-item /Common/contractor-access_end_deny
+        }
+    }
+}
+apm policy policy-item /Common/contractor-access_act_oauth_logon_page {
+    agents {
+        /Common/contractor-access_act_oauth_logon_page_ag {
+            type logon-page
+        }
+    }
+    caption "OAuth Logon Page"
+    color 1
+    item-type action
+    rules {
+        {
+            caption Google
+            expression "expr {[mcget {session.logon.last.oauthprovidertype}] == \"Google\"} "
+            next-item /Common/contractor-access_act_oauth_client
+        }
+        {
+            caption fallback
+            next-item /Common/contractor-access_end_deny
+        }
+    }
+}
+apm policy policy-item /Common/contractor-access_act_variable_assign {
+    agents {
+        /Common/contractor-access_act_variable_assign_ag {
+            type variable-assign
+        }
+    }
+    caption "Variable Assign"
+    color 1
+    item-type action
+    rules {
+        {
+            caption fallback
+            next-item /Common/contractor-access_act_localdb
+        }
+    }
+}
+apm policy policy-item /Common/contractor-access_end_allow {
+    agents {
+        /Common/contractor-access_end_allow_ag {
+            type ending-allow
+        }
+    }
+    caption Allow
+    color 1
+    item-type ending
+}
+apm policy policy-item /Common/contractor-access_end_deny {
+    agents {
+        /Common/contractor-access_end_deny_ag {
+            type ending-deny
+        }
+    }
+    caption Deny
+    color 2
+    item-type ending
+}
+apm policy policy-item /Common/contractor-access_ent {
+    caption Start
+    color 1
+    rules {
+        {
+            caption fallback
+            next-item /Common/contractor-access_act_oauth_logon_page
+        }
+    }
+}
+apm policy agent aaa-oauth /Common/contractor-access_act_oauth_client_ag {
+    auth-redirect-request /Common/GoogleAuthRedirectRequest
+    openid-connect enabled
+    openid-userinfo-request /Common/GoogleUserinfoRequest
+    scope "openid profile email"
+    server /Common/GoogleOAuthServer
+    token-refresh-request /Common/GoogleTokenRefreshRequest
+    token-request /Common/GoogleTokenRequest
+}
+apm policy agent ending-allow /Common/contractor-access_end_allow_ag { }
+apm policy agent ending-deny /Common/contractor-access_end_deny_ag { }
+apm policy agent localdb /Common/contractor-access_act_localdb_ag {
+    allow-create-user false
+    entries {
+        0 {
+            action-type read
+            db-property groups
+            session-var session.localdb.groups
+        }
+    }
+    localdb-instance Contractors
+    user-name session.logon.last.username
+}
+apm policy agent logon-page /Common/contractor-access_act_oauth_logon_page_ag {
+    customization-group /Common/contractor-access_act_oauth_logon_page_bootstrap_ag
+    field-type2 none
+    fieldtype1 radio
+    post-var-name1 oauthprovidertype
+    selectvalues1 "Google;facebook;Github;Microsoft;Apple;Linkedin"
+    sess-var-name1 oauthprovidertype
+}
+apm policy agent resource-assign /Common/contractor-access_act_full_resource_assign_ag {
+    rules {
+        {
+            remote-desktop-resources { /Common/ContractorRDP }
+            webtop /Common/webtop-win
+            webtop-links { /Common/F5-Website }
+        }
+    }
+}
+apm policy agent variable-assign /Common/contractor-access_act_variable_assign_ag {
+    variables {
+        {
+            expression "mcget {session.oauth.client.last.id_token.email}"
+            varname session.logon.last.username
+        }
+    }
+}
+apm profile access /Common/contractor-access {
+    access-policy /Common/contractor-access
+    defaults-from access
+    log-settings {
+        /Common/default-log-setting
+    }
+}
+apm profile connectivity /Common/ContractorsCP {
+    citrix-client-bundle /Common/default-citrix-client-bundle
+    client-policy {
+        ContractorsCP_clientPolicy {
+            android-ec {
+                device-lock-complexity medium
+                device-lock-method numeric
+                enable-mobilesafe false
+                enforce-device-lock true
+                enforce-logon-mode false
+                logon-mode native
+                max-inactivity-time 5
+                min-passcode-length 4
+                require-device-auth false
+                save-password false
+                save-password-method disk
+                save-password-timeout 240
+            }
+            android-ep {
+                device-lock-method numeric
+                enable-mobilesafe false
+                enforce-device-lock true
+                enforce-logon-mode false
+                logon-mode native
+                max-inactivity-time 5
+                min-passcode-length 4
+                save-password false
+                save-password-method disk
+                save-password-timeout 240
+            }
+            chromeos-ec {
+                enforce-logon-mode false
+                logon-mode native
+                save-password false
+                save-password-method disk
+                save-password-timeout 240
+            }
+            ec {
+                component-update yes
+                reuse-winlogon-creds false
+                reuse-winlogon-session false
+                run-logoff-script false
+                save-password false
+                save-password-method disk
+                save-password-timeout 240
+                save-servers-on-exit true
+                warn-before-script-launch true
+            }
+            ios-ec {
+                enable-mobilesafe false
+                enforce-logon-mode false
+                logon-mode native
+                require-device-auth false
+                save-password false
+                save-password-method disk
+                save-password-timeout 240
+                vod-disconnect-timeout 2
+            }
+            ios-ep {
+                enable-mobilesafe false
+                enforce-logon-mode false
+                enforce-pin-lock true
+                logon-mode native
+                max-grace-period 2
+                save-password false
+                save-password-method disk
+                save-password-timeout 240
+            }
+            macos-ec {
+                component-update yes
+                enforce-logon-mode false
+                logon-mode native
+                save-password false
+                save-password-method disk
+                save-password-timeout 240
+            }
+            oauth {
+                client-id none
+                client-secret none
+                done-uri none
+                provider-name none
+                scopes none
+            }
+        }
+    }
+    defaults-from /Common/connectivity
+    fec-name /Common/fec
+}
+apm profile vdi /Common/ContractorsVDI {
+    defaults-from /Common/vdi
+    msrdp-ntlm-auth-name none
+    vmware-view-udp-transport pcoip
+}
+apm resource webtop /Common/webtop-win {
+    minimize-to-tray false
+    show-url-entry-field true
+    webtop-type full
+}
+apm resource webtop-link /Common/F5-Website {
+    application-uri https://f5.com
+}
+apm resource remote-desktop rdp /Common/ContractorRDP {
+    auto-logon enabled
+    ip 1.1.1.1
+    port 3389
+}
+ltm rule /Common/vip2_rule {
+when HTTP_REQUEST {
+  HTTP::respond 200 content {<html><head><title>${vip2_fqdn}</title></head><body><h1>${vip2_fqdn}</h1><p>Served securely by BIG-IP via tmsh-managed config.</p></body></html>} noserver Cache-Control no-store Connection Close Content-Type {text/html; charset=UTF-8}
+}
+}
+ltm pool /Common/vip1_pool {
+    load-balancing-mode round-robin
+    members {
+        198.19.255.254:webcache {
+            address 198.19.255.254
+        }
+    }
+    min-active-members 1
+    monitor none
+}
+ltm pool /Common/vip2_pool {
+    load-balancing-mode round-robin
+    members {
+        198.19.255.254:webcache {
+            address 198.19.255.254
+        }
+    }
+    min-active-members 1
+    monitor none
+}
+ltm virtual /Common/vip1_service {
+    description vip1_app
+    destination /Common/${vip1_private_ip}:https
+    ip-protocol tcp
+    mask 255.255.255.255
+    persist {
+        cookie {
+            default yes
+        }
+    }
+    pool /Common/vip1_pool
+    profiles {
+        /Common/ContractorsCP {
+            context clientside
+        }
+        /Common/ContractorsVDI {
+            context all
+        }
+        /Common/contractor-access {
+            context all
+        }
+        /Common/http {
+            context all
+        }
+        /Common/ppp {
+            context all
+        }
+        /Common/rba {
+            context all
+        }
+        /Common/serverssl {
+            context serverside
+        }
+        /Common/tcp {
+            context all
+        }
+        /Common/vip1_clientssl {
+            context clientside
+        }
+        /Common/websso {
+            context all
+        }
+    }
+    source 0.0.0.0/0
+    source-address-translation {
+        pool none
+        type automap
+    }
+    translate-address enabled
+    translate-port enabled
+    vlans-disabled
+}
+ltm virtual /Common/vip2_service {
+    description vip2_app
+    destination /Common/${vip2_private_ip}:https
+    ip-protocol tcp
+    mask 255.255.255.255
+    persist {
+        cookie {
+            default yes
+        }
+    }
+    pool /Common/vip2_pool
+    profiles {
+        /Common/f5-tcp-progressive {
+            context all
+        }
+        /Common/http {
+            context all
+        }
+        /Common/vip2_clientssl {
+            context clientside
+        }
+    }
+    rules {
+        /Common/vip2_rule
+    }
+    source 0.0.0.0/0
+    source-address-translation {
+        pool none
+        type automap
+    }
+    translate-address enabled
+    translate-port enabled
+    vlans-disabled
+}
